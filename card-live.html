@@ -1,0 +1,158 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Greeting Card Maker</title>
+<meta name="claude:search" content="A greeting card maker. Pick an occasion such as Christmas, New Year, Birthday, Diwali or Valentine, add sender and receiver names and a wish, and get a shareable animated card link. Colorful festive cards with falling snow, balloons or fireworks.">
+<style>
+*{box-sizing:border-box}
+:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+body{margin:0;font-family:Arial,sans-serif;background:#fff7f0;color:#222}
+.wrap{max-width:460px;margin:0 auto;padding:20px}
+h2{margin:0 0 4px;color:#7a0e0e}
+label{display:block;font-size:13px;margin:12px 0 4px;font-weight:bold}
+input,select,textarea{width:100%;padding:11px;border:1px solid #ccc;border-radius:10px;font-size:15px}
+button{width:100%;padding:13px;margin-top:14px;border:0;border-radius:10px;background:#7a0e0e;color:#FFD700;font-size:16px;font-weight:bold;cursor:pointer}
+button.alt{background:#25D366;color:#fff}
+.out{display:none}
+.out input{font-size:12px}
+#view{display:none;position:fixed;inset:0;align-items:center;justify-content:center;overflow:hidden;text-align:center;color:#fff;z-index:5}
+.card{background:rgba(255,255,255,.12);padding:36px 28px;border-radius:24px;max-width:420px;width:88%;box-shadow:0 0 40px var(--glow);position:relative;z-index:2}
+.card h1{font-size:34px;margin:10px 0;color:var(--accent)}
+.card p{font-size:17px;line-height:1.5}
+.emoji{font-size:56px}
+.tag{font-size:14px;letter-spacing:3px}
+.p{position:absolute;opacity:.9}
+@keyframes fall{from{transform:translateY(-10vh)}to{transform:translateY(110vh)}}
+@keyframes rise{from{transform:translateY(110vh)}to{transform:translateY(-10vh)}}
+#back{position:fixed;top:10px;left:10px;z-index:9;width:auto;padding:8px 14px;font-size:13px;display:none}
+</style></head><body>
+
+<div class="wrap" id="maker">
+<h2>💌 Greeting Card Maker</h2>
+<p style="margin:0;font-size:14px;color:#666">Apna personalised card banao aur link share karo.</p>
+<label>Occasion</label><select id="occ"></select>
+<label>Receiver ka naam</label><input id="to" value="Mom">
+<label>Sender ka naam</label><input id="from" value="Aarav">
+<label>Wish chuno</label><select id="pre"></select>
+<textarea id="custom" rows="3" placeholder="Apni wish yahan likho" style="display:none;margin-top:8px"></textarea>
+<button id="make">Card Banao ✨</button>
+<div class="out" id="out">
+<label>Shareable link</label><input id="link" readonly>
+<button id="copy">Link Copy Karo</button>
+<button class="alt" id="wa">WhatsApp pe bhejo</button>
+</div>
+</div>
+
+<button id="back">← Wapas</button>
+<div id="view"><div class="card">
+<div class="emoji" id="em"></div>
+<div class="tag" id="tag"></div>
+<h1 id="vt"></h1><p id="vw"></p><p><b id="vf"></b></p>
+<p style="font-size:12px;opacity:.7">Made with ❤️</p>
+</div></div>
+
+<script>
+/* ============================================================
+   NAYA OCCASION ADD KARNE KA TARIKA:
+   Neeche list me ek block copy karo, values badlo. Bas.
+   - key      : link me use hota hai (chhota, bina space)
+   - title    : card ka heading ("Happy Birthday" -> "Happy Birthday, Riya!")
+   - tag      : upar chhota text
+   - bg       : background color (ya gradient)
+   - accent   : heading ka color
+   - glow     : card ki glow
+   - emoji    : bada emoji
+   - fx       : animation -> particles: emoji list, dir: "fall" ya "rise", count
+   - wishes   : ready-made wishes
+   - months   : kin mahino me homepage par default dikhe (1-12)
+   ============================================================ */
+const OCCASIONS = [
+ { key:"christmas", name:"🎄 Christmas", title:"Merry Christmas", tag:"✨ MERRY CHRISTMAS ✨",
+   bg:"#7a0e0e", accent:"#FFD700", glow:"#FFD700", emoji:"🎅🎄",
+   fx:{particles:["❄"],dir:"fall",count:40}, months:[12],
+   wishes:["Wishing you joy, love and endless happiness this Christmas. You are the best!",
+           "May your Christmas sparkle with moments of love, laughter and goodwill.",
+           "Thank you for being my greatest gift. Merry Christmas!"] },
+ { key:"newyear", name:"🎆 New Year", title:"Happy New Year", tag:"✨ 2027 ✨",
+   bg:"linear-gradient(160deg,#0b1030,#2a1060)", accent:"#ffd84d", glow:"#8a5cff", emoji:"🎆🥂",
+   fx:{particles:["✨","🎆","🎉"],dir:"rise",count:30}, months:[1],
+   wishes:["May this year bring you new hopes, new dreams and endless happiness.",
+           "Here's to new beginnings and the best year yet. Happy New Year!",
+           "Wishing you health, success and lots of smiles in the year ahead."] },
+ { key:"birthday", name:"🎂 Birthday", title:"Happy Birthday", tag:"🎉 MAKE A WISH 🎉",
+   bg:"linear-gradient(160deg,#ff5e9c,#ff9a44)", accent:"#fff3a0", glow:"#fff", emoji:"🎂🎈",
+   fx:{particles:["🎈","🎉","🎊"],dir:"rise",count:25}, months:[],
+   wishes:["Wishing you a day filled with love, cake and all your favourite things!",
+           "Another year older, another year more amazing. Happy Birthday!",
+           "May all your dreams come true this year. Have a fantastic day!"] },
+ { key:"diwali", name:"🪔 Diwali", title:"Happy Diwali", tag:"✨ SHUBH DIWALI ✨",
+   bg:"linear-gradient(160deg,#2b0a00,#7a2a00)", accent:"#ffc83d", glow:"#ff9d00", emoji:"🪔🎇",
+   fx:{particles:["✨","🪔","🎇"],dir:"fall",count:30}, months:[10,11],
+   wishes:["May the festival of lights fill your home with joy, peace and prosperity.",
+           "Wishing you and your family a sparkling and blessed Diwali!",
+           "May Maa Lakshmi bless you with happiness and success. Shubh Diwali!"] },
+ { key:"valentine", name:"❤️ Valentine", title:"Happy Valentine's Day", tag:"💕 WITH LOVE 💕",
+   bg:"linear-gradient(160deg,#8e0a3a,#e0457b)", accent:"#ffd1e0", glow:"#ff7aa8", emoji:"❤️🌹",
+   fx:{particles:["❤️","💕","💖"],dir:"rise",count:28}, months:[2],
+   wishes:["You make every day feel like a celebration. I love you!",
+           "Thank you for being my person. Happy Valentine's Day!",
+           "My heart is, and always will be, yours."] }
+];
+const CUSTOM_LABEL = "✍️ Apni khud ki wish likhunga";
+
+/* ---------- engine (isko chhedne ki zarurat nahi) ---------- */
+const $=id=>document.getElementById(id);
+const get=k=>OCCASIONS.find(o=>o.key===k)||OCCASIONS[0];
+const month=new Date().getMonth()+1;
+const def=(OCCASIONS.find(o=>o.months.includes(month))||OCCASIONS[0]).key;
+
+OCCASIONS.forEach(o=>{const op=new Option(o.name,o.key);$('occ').add(op)});
+$('occ').value=def;
+function fillWishes(){
+ const o=get($('occ').value);$('pre').innerHTML="";
+ o.wishes.forEach(w=>$('pre').add(new Option(w,w)));
+ $('pre').add(new Option(CUSTOM_LABEL,""));
+ $('custom').style.display="none";
+}
+$('occ').onchange=fillWishes;fillWishes();
+$('pre').onchange=()=>{$('custom').style.display=$('pre').value===""?"block":"none"};
+
+function wish(){return $('pre').value||$('custom').value.trim()||"Best wishes!"}
+function enc(o){const b=btoa(unescape(encodeURIComponent(JSON.stringify(o))));return b.replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')}
+function dec(t){try{t=t.replace(/-/g,'+').replace(/_/g,'/');while(t.length%4)t+='=';return JSON.parse(decodeURIComponent(escape(atob(t))))}catch(e){return null}}
+$('make').onclick=()=>{
+ const d={o:$('occ').value,to:$('to').value.trim()||"Friend",from:$('from').value.trim()||"Me",w:wish()};
+ const t=enc(d);
+ $('link').value=location.href.split('#')[0]+'#'+t;$('out').style.display="block";
+ showData(d);try{history.replaceState(null,'','#'+t)}catch(e){location.hash=t}
+};
+$('copy').onclick=()=>{$('link').select();navigator.clipboard&&navigator.clipboard.writeText($('link').value);$('copy').textContent="Copy ho gaya ✅"};
+$('wa').onclick=()=>window.open("https://wa.me/?text="+encodeURIComponent("💌 Aapke liye ek special card: "+$('link').value));
+$('back').onclick=()=>{try{history.replaceState(null,'',location.pathname+location.search)}catch(e){};$('view').style.display="none";$('back').style.display="none";document.body.style.overflow=""};
+
+
+function showData(p){
+ const o=get(p.o),v=$('view');
+ v.style.background=o.bg;v.style.setProperty('--accent',o.accent);v.style.setProperty('--glow',o.glow);
+ $('em').textContent=o.emoji;$('tag').textContent=o.tag;
+ $('vt').textContent="";$('vt').append(o.title+",",document.createElement('br'),p.to+"!");
+ $('vw').textContent=p.w;$('vf').textContent="With Love - "+p.from;
+ v.querySelectorAll('.p').forEach(s=>s.remove());
+ const f=o.fx;
+ for(let i=0;i<f.count;i++){
+  const s=document.createElement('div');s.className='p';
+  s.textContent=f.particles[i%f.particles.length];
+  s.style.left=Math.random()*100+'vw';s.style.top='0';
+  s.style.fontSize=(14+Math.random()*22)+'px';
+  s.style.animation=f.dir+' '+(4+Math.random()*6)+'s linear '+(Math.random()*5)+'s infinite';
+  v.appendChild(s);
+ }
+ v.style.display="flex";document.body.style.overflow="hidden";
+ $('back').style.display=$('maker').dataset.hide?"none":"block";
+}
+function route(){
+ const t=location.hash.slice(1),d=t&&dec(t);
+ if(d&&d.to&&d.from){$('maker').style.display="none";$('maker').dataset.hide="1";showData(d)}
+}
+route();addEventListener('hashchange',route);
+</script>
+</body></html>
